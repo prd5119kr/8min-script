@@ -14940,6 +14940,93 @@ Library:GiveSignal(Players.PlayerRemoving:Connect(OnPlayerChange))
 Library:GiveSignal(Teams.ChildAdded:Connect(OnTeamChange))
 Library:GiveSignal(Teams.ChildRemoved:Connect(OnTeamChange))
 
+-- ============================================================
+-- VR Mode: render hub on a 3D SurfaceGui panel
+-- ============================================================
+do
+    local VR = { on = false, part = nil, surf = nil, conn = nil, children = {} }
+    local VR_DISTANCE = 8
+    local VR_WIDTH = 14
+    local VR_HEIGHT = 10
+
+    function Library:SetVRMode(enabled)
+        if enabled then
+            if VR.on then return end
+            VR.on = true
+
+            local part = Instance.new("Part")
+            part.Name = "8minVRPanel"
+            part.Anchored = true
+            part.CanCollide = false
+            part.CanQuery = false
+            part.CanTouch = false
+            part.Massless = true
+            part.Locked = true
+            part.Transparency = 0.15
+            part.Material = Enum.Material.Glass
+            part.Color = Color3.fromRGB(15, 15, 20)
+            part.Size = Vector3.new(VR_WIDTH, VR_HEIGHT, 0.1)
+            part.CastShadow = false
+            part.Parent = workspace
+
+            local surf = Instance.new("SurfaceGui")
+            surf.Name = "8minVRSurface"
+            surf.Face = Enum.NormalId.Front
+            surf.CanvasSize = Vector2.new(1920, 1080)
+            surf.ClipsDescendants = true
+            surf.LightInfluence = 0
+            surf.Brightness = 1.2
+            surf.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+            surf.AlwaysOnTop = true
+            surf.Parent = part
+
+            VR.part = part
+            VR.surf = surf
+            VR.children = {}
+
+            -- Move UI children into SurfaceGui
+            if ScreenGui then
+                for _, child in ipairs(ScreenGui:GetChildren()) do
+                    if child:IsA("GuiObject") or child:IsA("Folder") then
+                        table.insert(VR.children, child)
+                        child.Parent = surf
+                    end
+                end
+            end
+
+            -- Follow camera
+            local Camera = workspace.CurrentCamera
+            VR.conn = game:GetService("RunService").RenderStepped:Connect(function()
+                if not VR.on or not part or not part.Parent then return end
+                part.CFrame = Camera.CFrame * CFrame.new(0, 0, -VR_DISTANCE)
+            end)
+        else
+            if not VR.on then return end
+            VR.on = false
+
+            if VR.conn then VR.conn:Disconnect() VR.conn = nil end
+
+            -- Move UI back to ScreenGui
+            if ScreenGui and VR.surf then
+                for _, child in ipairs(VR.surf:GetChildren()) do
+                    if child:IsA("GuiObject") or child:IsA("Folder") then
+                        child.Parent = ScreenGui
+                    end
+                end
+            end
+            VR.children = {}
+
+            if VR.surf then VR.surf:Destroy() VR.surf = nil end
+            if VR.part then VR.part:Destroy() VR.part = nil end
+        end
+    end
+
+    -- Cleanup VR on unload
+    Library:GiveSignal({ Connected = true, Disconnect = function()
+        if VR.on then Library:SetVRMode(false) end
+    end })
+end
+
 function Library:Unload()
     Library.Unloaded = true
 
