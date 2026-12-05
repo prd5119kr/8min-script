@@ -14941,83 +14941,126 @@ Library:GiveSignal(Teams.ChildAdded:Connect(OnTeamChange))
 Library:GiveSignal(Teams.ChildRemoved:Connect(OnTeamChange))
 
 -- ============================================================
--- VR Mode: render hub on a 3D SurfaceGui panel
+-- VR Mode: render hub on a 3D SurfaceGui attached to character
+-- Panel floats above the character's head, tilted toward camera
 -- ============================================================
 do
-    local VR = { on = false, part = nil, surf = nil, conn = nil, children = {} }
-    local VR_DISTANCE = 8
-    local VR_WIDTH = 14
-    local VR_HEIGHT = 10
+    local VR = { on = false, part = nil, surf = nil, conn = nil, charConn = nil }
+    local VR_HEIGHT_OFFSET = 6     -- studs above HumanoidRootPart
+    local VR_FORWARD_OFFSET = 3    -- studs in front of character
+    local VR_WIDTH = 12
+    local VR_PANEL_HEIGHT = 8
+    local VR_TILT = -15            -- degrees tilt backward (negative = top tilts toward camera)
+
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local LocalPlayer = Players.LocalPlayer
+
+    local function getHRP()
+        local char = LocalPlayer and LocalPlayer.Character
+        return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("realHrp") or char.PrimaryPart)
+    end
+
+    local function vrBuild()
+        if VR.part then return end
+
+        local part = Instance.new("Part")
+        part.Name = "8minVRPanel"
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.Massless = true
+        part.Locked = true
+        part.Transparency = 1       -- fully invisible part (SurfaceGui draws the content)
+        part.Size = Vector3.new(VR_WIDTH, VR_PANEL_HEIGHT, 0.05)
+        part.CastShadow = false
+        part.Parent = workspace
+
+        local surf = Instance.new("SurfaceGui")
+        surf.Name = "8minVRSurface"
+        surf.Face = Enum.NormalId.Front
+        surf.CanvasSize = Vector2.new(1920, 1080)
+        surf.ClipsDescendants = true
+        surf.LightInfluence = 0
+        surf.Brightness = 1.2
+        surf.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        surf.AlwaysOnTop = true
+        surf.Parent = part
+
+        VR.part = part
+        VR.surf = surf
+
+        -- Move UI children into SurfaceGui
+        if ScreenGui then
+            for _, child in ipairs(ScreenGui:GetChildren()) do
+                if child:IsA("GuiObject") or child:IsA("Folder") then
+                    child.Parent = surf
+                end
+            end
+        end
+    end
+
+    local function vrDestroy()
+        -- Move UI back to ScreenGui
+        if ScreenGui and VR.surf then
+            for _, child in ipairs(VR.surf:GetChildren()) do
+                if child:IsA("GuiObject") or child:IsA("Folder") then
+                    child.Parent = ScreenGui
+                end
+            end
+        end
+        if VR.surf then VR.surf:Destroy() VR.surf = nil end
+        if VR.part then VR.part:Destroy() VR.part = nil end
+    end
 
     function Library:SetVRMode(enabled)
         if enabled then
             if VR.on then return end
             VR.on = true
 
-            local part = Instance.new("Part")
-            part.Name = "8minVRPanel"
-            part.Anchored = true
-            part.CanCollide = false
-            part.CanQuery = false
-            part.CanTouch = false
-            part.Massless = true
-            part.Locked = true
-            part.Transparency = 0.15
-            part.Material = Enum.Material.Glass
-            part.Color = Color3.fromRGB(15, 15, 20)
-            part.Size = Vector3.new(VR_WIDTH, VR_HEIGHT, 0.1)
-            part.CastShadow = false
-            part.Parent = workspace
+            vrBuild()
 
-            local surf = Instance.new("SurfaceGui")
-            surf.Name = "8minVRSurface"
-            surf.Face = Enum.NormalId.Front
-            surf.CanvasSize = Vector2.new(1920, 1080)
-            surf.ClipsDescendants = true
-            surf.LightInfluence = 0
-            surf.Brightness = 1.2
-            surf.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-            surf.AlwaysOnTop = true
-            surf.Parent = part
+            -- Follow character + face camera
+            VR.conn = RunService.RenderStepped:Connect(function()
+                if not VR.on or not VR.part or not VR.part.Parent then return end
+                local hrp = getHRP()
+                if not hrp then return end
 
-            VR.part = part
-            VR.surf = surf
-            VR.children = {}
+                local Camera = workspace.CurrentCamera
+                local charPos = hrp.Position + Vector3.new(0, VR_HEIGHT_OFFSET, 0)
 
-            -- Move UI children into SurfaceGui
-            if ScreenGui then
-                for _, child in ipairs(ScreenGui:GetChildren()) do
-                    if child:IsA("GuiObject") or child:IsA("Folder") then
-                        table.insert(VR.children, child)
-                        child.Parent = surf
-                    end
+                -- Face the camera but stay above character
+                local camPos = Camera.CFrame.Position
+                local lookDir = (camPos - charPos)
+                lookDir = Vector3.new(lookDir.X, 0, lookDir.Z) -- keep panel upright (no Y rotation)
+                if lookDir.Magnitude < 0.01 then lookDir = Camera.CFrame.LookVector end
+                lookDir = lookDir.Unit
+
+                -- Position: above character, slightly forward toward camera
+                local panelPos = charPos + lookDir * VR_FORWARD_OFFSET
+                local panelCF = CFrame.lookAt(panelPos, panelPos + lookDir)
+                    * CFrame.Angles(math.rad(VR_TILT), 0, 0) -- tilt top backward
+
+                VR.part.CFrame = panelCF
+            end)
+
+            -- Rebuild on respawn
+            VR.charConn = LocalPlayer.CharacterAdded:Connect(function()
+                task.wait(0.5)
+                if VR.on then
+                    vrDestroy()
+                    vrBuild()
                 end
-            end
-
-            -- Follow camera
-            local Camera = workspace.CurrentCamera
-            VR.conn = game:GetService("RunService").RenderStepped:Connect(function()
-                if not VR.on or not part or not part.Parent then return end
-                part.CFrame = Camera.CFrame * CFrame.new(0, 0, -VR_DISTANCE)
             end)
         else
             if not VR.on then return end
             VR.on = false
 
             if VR.conn then VR.conn:Disconnect() VR.conn = nil end
+            if VR.charConn then VR.charConn:Disconnect() VR.charConn = nil end
 
-            -- Move UI back to ScreenGui
-            if ScreenGui and VR.surf then
-                for _, child in ipairs(VR.surf:GetChildren()) do
-                    if child:IsA("GuiObject") or child:IsA("Folder") then
-                        child.Parent = ScreenGui
-                    end
-                end
-            end
-            VR.children = {}
-
-            if VR.surf then VR.surf:Destroy() VR.surf = nil end
-            if VR.part then VR.part:Destroy() VR.part = nil end
+            vrDestroy()
         end
     end
 
