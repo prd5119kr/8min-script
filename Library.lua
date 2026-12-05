@@ -1796,8 +1796,10 @@ local ScreenGui = New("ScreenGui", {
 ParentUI(ScreenGui)
 Library.ScreenGui = ScreenGui
 
+Library._vrSwapping = false
 ScreenGui.DescendantRemoving:Connect(function(Instance)
     task.defer(function()
+        if Library._vrSwapping then return end
         if Instance.Parent and Instance:IsDescendantOf(ScreenGui) then
             return
         end
@@ -14991,24 +14993,28 @@ do
         VR.part = part
         VR.surf = surf
 
-        -- Move UI children into SurfaceGui
+        -- Move UI children into SurfaceGui (suppress DescendantRemoving registry cleanup)
         if ScreenGui then
+            Library._vrSwapping = true
             for _, child in ipairs(ScreenGui:GetChildren()) do
                 if child:IsA("GuiObject") or child:IsA("Folder") then
                     child.Parent = surf
                 end
             end
+            task.defer(function() Library._vrSwapping = false end)
         end
     end
 
     local function vrDestroy()
-        -- Move UI back to ScreenGui
+        -- Move UI back to ScreenGui (suppress DescendantRemoving on SurfaceGui side)
         if ScreenGui and VR.surf then
+            Library._vrSwapping = true
             for _, child in ipairs(VR.surf:GetChildren()) do
                 if child:IsA("GuiObject") or child:IsA("Folder") then
                     child.Parent = ScreenGui
                 end
             end
+            task.defer(function() Library._vrSwapping = false end)
         end
         if VR.surf then VR.surf:Destroy() VR.surf = nil end
         if VR.part then VR.part:Destroy() VR.part = nil end
