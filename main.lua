@@ -8816,7 +8816,6 @@ local function StartPcldKickGrab()
                         end
                         if now - (pin.logAt or 0) >= 1.5 then
                             pin.logAt = now
-                            print(string.format("[8min PCLD Kick] owned=%s, distance from pin=%.1f", tostring(owned), (pc.Position - pin.skyCF.Position).Magnitude))
                         end
                         if owned then
                             pcall(function()
@@ -8955,7 +8954,6 @@ local function StartPcldKickGrab()
                     task.spawn(function() pcall(H.ToggleCollisions, char, false) end)
                     task.spawn(function() pcall(H.RepositionLimbs, char, true) end)
                     task.spawn(function() pcall(H.ragdoll, char) end)
-                    print(string.format("[8min PCLD Kick] heldtime 0 (%s) → PCLD %s", ses.src and "number" or (ses.sawHeld and "IsHeld" or "timeout"), pcld and "found" or "NOT FOUND"))
                     ses.fired = true
                     pins[ses.player] = { pcld = pcld, skyCF = ses.skyCF, hiddenAt = now }
                 end
@@ -14215,7 +14213,6 @@ do
 				{ "t", "Auto Anti-Lag", "AutoAntiLag" },
 				{ "t", "Anti-Void", "AntiVoid" },
 				{ "t", "Anti Input Lag", "AntiInputLag" },
-				{ "s", "Grab & Drop Delay", "AntiInpLagDel", 0, 0.3 },
 				{ "t", "Fake Position", "FakePosToggle" },
 			}},
 			{ title = "Misc", icon = "🔧", items = {
@@ -14224,7 +14221,6 @@ do
 				{ "t", "Water Walk", "WaterWalk" },
 				{ "t", "Delete Barriers", "DeleteBarriers" },
 				{ "t", "Other Inv Collisions", "OtherInvCollisions" },
-				{ "t", "Break Plot", "BreakPlot" },
 				{ "t", "Break Plot Notify", "BreakPlotNotify" },
 			}},
 		}},
@@ -14327,18 +14323,13 @@ do
 				{ "k", "Target KB", "TargetDropdownST" },
 				{ "d", "Kick Mode", "SetOwnerKickMode" },
 				{ "d", "Kick Server", "KickServerMethod" },
-				{ "d", "Kick Position", "KickPositionNK" },
 				{ "d", "NK Delay", "NKDelayConf" },
 				{ "d", "Method Targets", "MethodSettingsTargets" },
-				{ "s", "Side Distance", "NKRadiusSl", 0, 30 },
 				{ "s", "Kick Height", "HeightNK", 0, 28 },
-				{ "s", "Spin Speed", "SpinSpeedNK", 1, 20 },
-				{ "s", "Spin Radius", "SpinRadiusNK", 2, 25 },
 			}},
 			{ title = "Anti-Kick Visual", icon = "🎨", items = {
 				{ "s", "Chams Trans", "FillTransAK", 0, 1 },
 				{ "s", "Outline Trans", "OutlTransAK", 0, 1 },
-				{ "s", "Item Trans", "ItemTransAK", 0, 1 },
 				{ "s", "Shuriken Trans", "ShurTransAK", 0, 1 },
 				{ "c", "AK Fill", "AKFill" },
 				{ "c", "AK Outline", "AKOutline" },
@@ -14355,7 +14346,6 @@ do
 				{ "k", "Fly KB", "BlobSeatFlyKey" },
 				{ "s", "Fly Speed", "BlobSeatFlySpeed", 1, 20 },
 				{ "t", "SO Delete Blob", "SODeleteBlobman" },
-				{ "t", "Target Blob Void", "TargetBlobVoid" },
 				{ "t", "Shuriken Delete", "ShurikenDeleteBlob" },
 				{ "s", "Blob Kick X", "BlobKickX", -5, 5 },
 				{ "s", "Blob Kick Y", "BlobKickY", 10, 40 },
@@ -14423,18 +14413,11 @@ do
 		-- 11: Visual 🎨
 		{ icon = "🎨", groups = {
 			{ title = "Line & Beam", icon = "〰", items = {
-				{ "d", "Custom Line", "R_CustomLineDropdown" },
-				{ "t", "Enable Custom Line", "R_EnableCL" },
-				{ "t", "Object Info", "R_GObjectInfo" },
 			}},
 		}},
 		-- 12: Music 🎧
 		{ icon = "🎧", groups = {
 			{ title = "Music", icon = "🎧", items = {
-				{ "d", "Track", "MusicTrack" },
-				{ "t", "Play", "MusicPlayToggle" },
-				{ "t", "Loop", "MusicLoopToggle" },
-				{ "s", "Volume", "MusicVolume", 0, 100 },
 			}},
 			{ title = "Hit Sounds", icon = "🔊", items = {
 				{ "t", "Ragdoll Sound", "HitSoundRagdoll" },
